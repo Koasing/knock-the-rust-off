@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="ko">
+
+<head>
+    <title>Asobiticket Entry History</title>
+</head>
+
+<body>
+    <div>
+        <h1>아소비티켓 계정 목록</h1>
+        <ul>
+            {% for account in accounts %}
+            <li>{{ account.email_symbol }} = {{ account.email }}</li>
+            {% endfor %}
+        </ul>
+    </div>
+
+    <div>
+        <h1>티켓 응모 이력</h1>
+
+        {% for tour in tours %}
+        <table>
+            <thead>
+                <tr>
+                    <th colspan="{{ tour.receptions | length + 1 }}">{{ tour.name }}</th>
+                </tr>
+                <tr>
+                    <th>account</th>
+                    {% for reception in tour.receptions %}
+                    <th>{{ reception.name }}</th>
+                    {% endfor %}
+                </tr>
+            </thead>
+            <tbody>
+                {% for account in tour.accounts %}
+                <tr>
+                    <td>{{ account.email_symbol }}</td>
+                    {% for reception in account.receptions %}
+                    <td>{{ reception.status }}</td>
+                    {% endfor %}
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+        {% endfor %}
+    </div>
+</body>
+
+</html>
