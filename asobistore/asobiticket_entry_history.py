@@ -154,6 +154,15 @@ class AsobiticketData:
     meta: Metadata
     backlinks: Backlinks
 
+    def __eq__(self, other):
+        if not isinstance(other, AsobiticketData):
+            return False
+
+        return self.id == other.id and self.type == other.type
+
+    def __hash__(self):
+        return hash((self.id, self.type))
+
     @staticmethod
     def from_dict(data: dict) -> AsobiticketData:
         if data["type"] not in TYPE_CLASS_MAPPING:
