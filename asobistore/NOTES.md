@@ -26,6 +26,7 @@
 - [03-27] asobiticket 데이터 클래스들을 dict key로 사용하려면 클래스가 hashable 해야 함.
   여러 json 파일에서 중복된 인스턴스가 존재할 수 있으므로 파이썬 기본 hash를 사용할 수 없음
   --> (id, type) 만 보도록 간단하게 구현
+- [04-09] Agent coding 도입. AGENTS.md 및 부속 문서 작성.
 
 ## Parking Lot
 _나중에 더 진행하면 좋겠지만, 당장은 여기서 주차하고 끝내는 항목들_
