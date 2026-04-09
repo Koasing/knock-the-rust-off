@@ -10,22 +10,6 @@ DEFAULT_DATE = date.strptime(DEFAULT_DATE_STR, "%Y-%m-%d")
 DEFAULT_DATETIME = datetime.fromisoformat(DEFAULT_DATETIME_STR)
 
 
-def _pick(data: dict | AsobiticketData, pool: dict[str, AsobiticketData]):
-    if isinstance(data, AsobiticketData):
-        return data
-
-    if not isinstance(data, dict):
-        raise TypeError("data should be a dict.")
-
-    if "id" not in data:
-        raise ValueError("id not found in data.")
-
-    if data["id"] not in pool:
-        return data
-
-    return pool[data["id"]]
-
-
 # region Class definitions
 
 
@@ -38,55 +22,6 @@ class AsobiticketData:
         pass
 
     class Relationships:
-        def update(self, pool: dict):
-            """id만 저장되어 있는 dict를 실제 데이터 객체로 연결한다."""
-
-            if not isinstance(pool, dict):
-                raise TypeError("data should be a dict.")
-
-            for k in vars(self):
-                v = getattr(self, k)
-
-                # 이미 처리된 경우.
-                if v is None or isinstance(v, AsobiticketData):
-                    continue
-
-                # list면 중간에 dict가 있는지 확인하고 업데이트한다.
-                if isinstance(v, list):
-                    new_v = [_pick(item, pool) for item in v]
-                    setattr(pool, k, new_v)
-                    continue
-
-                # 이 지점에서 v는 {} 또는 {"data":...} 이어야 한다.
-                if not isinstance(v, dict):
-                    raise TypeError("data should be a dict.")
-
-                if len(v) == 0:
-                    setattr(self, k, None)
-                    continue
-
-                if "data" in v:
-                    data = v["data"]
-
-                    # data는 None이거나, dict 이거나, list[dict] 이어야 함.
-                    if data is None:
-                        setattr(self, k, None)
-                        continue
-
-                    if isinstance(data, dict):
-                        setattr(self, k, _pick(data, pool))
-                        continue
-
-                    if isinstance(data, list):
-                        new_v = [_pick(item, pool) for item in data]
-                        setattr(self, k, new_v)
-                        continue
-
-                    raise TypeError("data should be dict or list.")
-
-                else:
-                    raise ValueError("data not found in a dict.")
-
         def propagate(self, data: AsobiticketData):
             """연관 항목들에 백링크를 전파한다."""
 
@@ -618,6 +553,103 @@ def _build_from_dict(target_cls: type, data: dict[str, str]) -> object:
             pass
 
     return instance
+
+
+def _resolve_ref(data: dict | AsobiticketData, pool: dict[str, AsobiticketData]):
+    if isinstance(data, AsobiticketData):
+        return data
+
+    if not isinstance(data, dict):
+        raise TypeError("data should be a dict.")
+
+    if "id" not in data:
+        raise ValueError("id not found in data.")
+
+    if data["id"] not in pool:
+        return data
+
+    return pool[data["id"]]
+
+
+def update_relationships(instance: AsobiticketData, pool: dict[str, AsobiticketData]):
+    """id만 저장되어 있는 relationships attributes를 실제 데이터 객체로 연결한다."""
+
+    if not isinstance(instance, AsobiticketData):
+        raise TypeError("instance should be an AsobiticketData.")
+
+    if not isinstance(pool, dict):
+        raise TypeError("pool should be a dict.")
+
+    rel = instance.relationships
+
+    for k in vars(rel):
+        """JSON 데이터에서 relationships는 다음과 같은 형태를 갖는다.
+
+        "relationships": {
+            "rel1": {},
+            "rel2": {
+                "data": null
+            }, 
+            "rel3": {
+                "data": {
+                    "id": "uuid"
+                    "type": "type_string"
+                },
+            },
+            "rel4": {
+                "data": [
+                    {
+                        "id": "uuid"
+                        "type": "type_string"
+                    },
+                    ...
+                ]
+            },
+        },
+        """
+
+        v = getattr(rel, k)
+
+        # None이거나 이미 다른 객체에 연결된 경우 건너뛴다.
+        if v is None or isinstance(v, AsobiticketData):
+            continue
+
+        # list면 중간에 연결되지 않은 객체가 있는지 찾아서 업데이트한다.
+        if isinstance(v, list):
+            if any(map(lambda item: isinstance(item, dict), v)):
+                new_v = [item if isinstance(item, AsobiticketData) else _resolve_ref(item, pool) for item in v]
+                setattr(rel, k, new_v)
+            continue
+
+        # 이 지점에서 v는 {} 또는 {"data":...} 이어야 한다.
+        if not isinstance(v, dict):
+            raise TypeError("data should be a dict.")
+
+        # {} 처리
+        if len(v) == 0:
+            setattr(rel, k, None)
+            continue
+
+        if "data" not in v:
+            raise ValueError("data not found in a dict.")
+
+        data = v["data"]
+
+        # data는 None이거나, dict 이거나, list[dict] 이어야 함.
+        if data is None:
+            setattr(rel, k, None)
+            continue
+
+        if isinstance(data, dict):
+            setattr(rel, k, _resolve_ref(data, pool))
+            continue
+
+        if isinstance(data, list):
+            new_v = [_resolve_ref(item, pool) for item in data]
+            setattr(rel, k, new_v)
+            continue
+
+        raise TypeError("data should be dict or list.")
 
 
 for cls in AsobiticketData.__subclasses__():
