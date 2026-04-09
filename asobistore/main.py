@@ -29,7 +29,7 @@ def load_entry_info(path: Path | str) -> dict[str, AsobiticketData]:
     for v in pool.values():
         update_relationships(v, pool)
     for v in pool.values():
-        v.relationships.propagate(v)
+        propagate_backrefs(v)
 
     return pool
 
@@ -61,7 +61,7 @@ def relationship_mapping(pool: dict[str, AsobiticketData]) -> list[Tour]:
         entry.rel_act.rel_entries.append(entry)
 
     for reception in receptions:
-        reception.rel_acts = list(set([entry.rel_act for entry in reception.backlinks.entry]))
+        reception.rel_acts = list(set([entry.rel_act for entry in reception.backrefs.entry]))
         # 공연 개연시간으로 정렬한다.
         reception.rel_acts.sort(key=lambda act: act.attributes.performance_starts_at)
 
@@ -71,7 +71,7 @@ def relationship_mapping(pool: dict[str, AsobiticketData]) -> list[Tour]:
             act.rel_receptions.append(reception)
 
     for tour in tours:
-        tour.rel_acts = list(set(sum([reception.rel_acts for reception in tour.backlinks.reception], [])))
+        tour.rel_acts = list(set(sum([reception.rel_acts for reception in tour.backrefs.reception], [])))
         tour.rel_acts.sort(key=lambda act: act.attributes.performance_starts_at)
 
         for act in tour.rel_acts:

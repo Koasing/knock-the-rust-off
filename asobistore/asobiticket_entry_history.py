@@ -22,42 +22,18 @@ class AsobiticketData:
         pass
 
     class Relationships:
-        def propagate(self, data: AsobiticketData):
-            """연관 항목들에 백링크를 전파한다."""
-
-            assert data.relationships is self
-
-            for k in vars(self):
-                v = getattr(self, k)
-
-                if isinstance(v, AsobiticketData):
-                    v.backlinks.append(data)
-
-                if isinstance(v, list):
-                    for item in v:
-                        if isinstance(item, AsobiticketData):
-                            item.backlinks.append(data)
+        pass
 
     class Metadata:
         pass
 
-    class Backlinks:
-        def append(self, other):
-            """백링크를 추가한다."""
-            if not isinstance(other, AsobiticketData):
-                return
-
-            if not hasattr(self, other.type) or getattr(self, other.type) is None:
-                setattr(self, other.type, [])
-
-            # 중복검사
-            if other not in getattr(self, other.type):
-                getattr(self, other.type).append(other)
+    class Backrefs:
+        pass
 
     attributes: Attributes
     relationships: Relationships
     meta: Metadata
-    backlinks: Backlinks
+    backrefs: Backrefs
 
     def __eq__(self, other):
         if not isinstance(other, AsobiticketData):
@@ -80,7 +56,7 @@ class AsobiticketData:
         instance.attributes = _build_from_dict(instance.Attributes, data.get("attributes", {}))
         instance.relationships = _build_from_dict(instance.Relationships, data.get("relationships", {}))
         instance.meta = _build_from_dict(instance.Metadata, data.get("meta", {}))
-        instance.backlinks = instance.Backlinks()
+        instance.backrefs = instance.Backrefs()
 
         return instance
 
@@ -186,11 +162,11 @@ class Seat(AsobiticketData):
         resale_all_listing_required: bool = False
 
     @dataclass
-    class Backlinks(AsobiticketData.Backlinks):
+    class Backrefs(AsobiticketData.Backrefs):
         choice: list[Choice] = field(default_factory=list)
 
     attributes: Attributes
-    backlinks: Backlinks
+    backrefs: Backrefs
 
     def __repr__(self):
         return self.attributes.name
@@ -237,12 +213,12 @@ class User(AsobiticketData):
         notices: list[Notice] = field(default_factory=list)
 
     @dataclass
-    class Backlinks(AsobiticketData.Backlinks):
+    class Backrefs(AsobiticketData.Backrefs):
         entry: list[Entry] = field(default_factory=list)
 
     attributes: Attributes
     relationships: Relationships
-    backlinks: Backlinks
+    backrefs: Backrefs
 
     def __repr__(self):
         return f"{self.attributes.name} ({self.attributes.email})"
@@ -266,12 +242,12 @@ class Booth(AsobiticketData):
         cover_image: Optional[Image] = None
 
     @dataclass
-    class Backlinks(AsobiticketData.Backlinks):
+    class Backrefs(AsobiticketData.Backrefs):
         tour: list[Tour] = field(default_factory=list)
 
     attributes: Attributes
     relationships: Relationships
-    backlinks: Backlinks
+    backrefs: Backrefs
 
     def __repr__(self):
         return self.attributes.name
@@ -296,12 +272,12 @@ class Tour(AsobiticketData):
         booth: Optional[Booth] = None
 
     @dataclass
-    class Backlinks(AsobiticketData.Backlinks):
+    class Backrefs(AsobiticketData.Backrefs):
         reception: list[Reception] = field(default_factory=list)
 
     attributes: Attributes
     relationships: Relationships
-    backlinks: Backlinks
+    backrefs: Backrefs
 
     rel_acts: list[Act]
 
@@ -325,12 +301,12 @@ class SeatPlanChoice(AsobiticketData):
         seat_plan: Optional[SeatPlan] = None
 
     @dataclass
-    class Backlinks(AsobiticketData.Backlinks):
+    class Backrefs(AsobiticketData.Backrefs):
         choice: list[Choice] = field(default_factory=list)
 
     attributes: Attributes
     relationships: Relationships
-    backlinks: Backlinks
+    backrefs: Backrefs
 
     def __repr__(self):
         return f"{self.attributes.quantity} {self.attributes.amount}"
@@ -396,12 +372,12 @@ class Reception(AsobiticketData):
         ticket_reception_methods: Optional[list[TicketReceptionMethod]] = None
 
     @dataclass
-    class Backlinks(AsobiticketData.Backlinks):
+    class Backrefs(AsobiticketData.Backrefs):
         entry: list[Entry] = field(default_factory=list)
 
     attributes: Attributes
     relationships: Relationships
-    backlinks: Backlinks
+    backrefs: Backrefs
 
     rel_acts: list[Act]
 
@@ -438,12 +414,12 @@ class Choice(AsobiticketData):
         refunds: Any = None
 
     @dataclass
-    class Backlinks(AsobiticketData.Backlinks):
+    class Backrefs(AsobiticketData.Backrefs):
         entry: list[Entry] = field(default_factory=list)
 
     attributes: Attributes
     relationships: Relationships
-    backlinks: Backlinks
+    backrefs: Backrefs
 
     def __repr__(self):
         act_name = self.relationships.act.name
@@ -650,6 +626,43 @@ def update_relationships(instance: AsobiticketData, pool: dict[str, AsobiticketD
             continue
 
         raise TypeError("data should be dict or list.")
+
+
+def _append_backref(ref_instance: AsobiticketData, backref_instance: AsobiticketData):
+    """역참조를 추가한다.
+
+    | ref_instance.references.ref == backref_instance
+    | backref_instance.backrefs.type == list[ref_instance]
+    """
+
+    # todo: ref_instance.references 중 실제로 backref_instance가 링크되어 있는지 검증하는 로직 추가 (현재는 그냥 무조건 추가함)
+    backrefs = backref_instance.backrefs
+    backref_list: list[AsobiticketData] = getattr(backrefs, ref_instance.type, [])
+
+    if ref_instance not in backref_list:
+        backref_list.append(ref_instance)
+        setattr(backrefs, ref_instance.type, backref_list)
+    else:
+        # 이미 추가되어 있다면 업데이트 할 필요가 없다.
+        pass
+
+
+def propagate_backrefs(instance: AsobiticketData):
+    """연관 항목들에 역참조를 전파한다."""
+
+    if not isinstance(instance, AsobiticketData):
+        raise TypeError("instance should be an AsobiticketData.")
+
+    rel = instance.relationships
+
+    for k in vars(rel):
+        v = getattr(rel, k)
+
+        if isinstance(v, AsobiticketData):
+            _append_backref(instance, v)
+
+        elif isinstance(v, list):
+            [_append_backref(instance, item) for item in v if isinstance(item, AsobiticketData)]
 
 
 for cls in AsobiticketData.__subclasses__():
