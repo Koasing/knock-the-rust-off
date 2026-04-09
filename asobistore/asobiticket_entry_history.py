@@ -1,6 +1,6 @@
 from dataclasses import dataclass, field, fields, is_dataclass, Field
 from datetime import datetime, date
-from typing import Any, Optional, overload
+from typing import Any, overload
 
 TYPE_CLASS_MAPPING: dict[str, type[AsobiticketData]] = {}
 
@@ -95,17 +95,17 @@ class Act(AsobiticketData):
         prefecture_code: int = -1
         venue: str = ""
         performance_date: date = DEFAULT_DATE
-        opens_at: Optional[datetime] = None
-        performance_starts_at: Optional[datetime] = None
-        performance_ends_at: Optional[datetime] = None
+        opens_at: datetime | None = None
+        performance_starts_at: datetime | None = None
+        performance_ends_at: datetime | None = None
         attention_body: str = ""
         ticket_attention_body: str = ""
         refund_attention_body: str = ""
-        ticket_tearable_period_starts_at: Optional[datetime] = None
-        ticket_tearable_period_ends_at: Optional[datetime] = None
-        resale_period_starts_at: Optional[datetime] = None
-        resale_period_ends_at: Optional[datetime] = None
-        resale_listing_main_body: Optional[str] = None
+        ticket_tearable_period_starts_at: datetime | None = None
+        ticket_tearable_period_ends_at: datetime | None = None
+        resale_period_starts_at: datetime | None = None
+        resale_period_ends_at: datetime | None = None
+        resale_listing_main_body: str | None = None
         resale_final_lottery_completed: bool = False
         resale_lottery_in_progress: bool = False
 
@@ -166,7 +166,7 @@ class PaymentMethod(AsobiticketData):
         description: str = ""
         arbitrary: bool = False
         available_for_payment_method_change: bool = False
-        available_until_at: Optional[datetime] = None
+        available_until_at: datetime | None = None
 
     attributes: Attributes
 
@@ -219,11 +219,11 @@ class Booth(AsobiticketData):
         status: str = ""
         main_body: str = ""
         entry_opening_receptions_count: int = 0
-        recent_reception_entry_period_starts_at: Optional[datetime] = None
+        recent_reception_entry_period_starts_at: datetime | None = None
 
     @dataclass
     class Relationships(AsobiticketData.Relationships):
-        cover_image: Optional[Image] = None
+        cover_image: Image | None = None
 
     @dataclass
     class Backrefs(AsobiticketData.Backrefs):
@@ -253,7 +253,7 @@ class Tour(AsobiticketData):
 
     @dataclass
     class Relationships(AsobiticketData.Relationships):
-        booth: Optional[Booth] = None
+        booth: Booth | None = None
 
     @dataclass
     class Backrefs(AsobiticketData.Backrefs):
@@ -282,7 +282,7 @@ class SeatPlanChoice(AsobiticketData):
 
     @dataclass
     class Relationships(AsobiticketData.Relationships):
-        seat_plan: Optional[SeatPlan] = None
+        seat_plan: SeatPlan | None = None
 
     @dataclass
     class Backrefs(AsobiticketData.Backrefs):
@@ -336,11 +336,11 @@ class Reception(AsobiticketData):
         identity_verification_behavior: Any = None
         identity_verification_entry_scope: Any = None
         entry_period_status: str = ""
-        entry_period_starts_at: Optional[datetime] = None
-        entry_period_ends_at: Optional[datetime] = None
-        result_announcement_scheduled_at: Optional[datetime] = None
-        deposit_period_starts_at: Optional[datetime] = None
-        deposit_period_ends_at: Optional[datetime] = None
+        entry_period_starts_at: datetime | None = None
+        entry_period_ends_at: datetime | None = None
+        result_announcement_scheduled_at: datetime | None = None
+        deposit_period_starts_at: datetime | None = None
+        deposit_period_ends_at: datetime | None = None
         act_unification_required: bool = False
         seat_unification_required: bool = False
         quantity_unification_required: bool = False
@@ -348,12 +348,12 @@ class Reception(AsobiticketData):
 
     @dataclass
     class Relationships(AsobiticketData.Relationships):
-        tour: Optional[Tour] = None
-        resale_act: Optional[Act] = None
-        cover_image: Optional[Image] = None
-        acts: Optional[list[Act]] = None
-        payment_methods: Optional[list[PaymentMethod]] = None
-        ticket_reception_methods: Optional[list[TicketReceptionMethod]] = None
+        tour: Tour | None = None
+        resale_act: Act | None = None
+        cover_image: Image | None = None
+        acts: list[Act] | None = None
+        payment_methods: list[PaymentMethod] | None = None
+        ticket_reception_methods: list[TicketReceptionMethod] | None = None
 
     @dataclass
     class Backrefs(AsobiticketData.Backrefs):
@@ -384,14 +384,14 @@ class Choice(AsobiticketData):
         tickets_issued: bool = False
         refundable: bool = False
         refundable_unit: Any = None
-        refundable_period_starts_at: Optional[datetime] = None
-        refundable_period_ends_at: Optional[datetime] = None
+        refundable_period_starts_at: datetime | None = None
+        refundable_period_ends_at: datetime | None = None
 
     @dataclass
     class Relationships(AsobiticketData.Relationships):
-        act: Optional[Act] = None
-        seat: Optional[Seat] = None
-        seat_plan_choices: Optional[list[SeatPlanChoice]] = None
+        act: Act | None = None
+        seat: Seat | None = None
+        seat_plan_choices: list[SeatPlanChoice] | None = None
         fees: Any = None
         estimated_fees: Any = None
         resale_listing_instances: Any = None
@@ -429,22 +429,22 @@ class Entry(AsobiticketData):
         entry_number: str = ""
         created_at: datetime = DEFAULT_DATETIME
         status: str = ""
-        amount: Optional[int] = None
-        amount_estimated: Optional[int] = None
-        payment_deadline_at: Optional[datetime] = None
-        allow_payment_method_change: Optional[bool] = None
-        serial_code: Optional[str] = None
+        amount: int | None = None
+        amount_estimated: int | None = None
+        payment_deadline_at: datetime | None = None
+        allow_payment_method_change: bool | None = None
+        serial_code: str | None = None
 
     @dataclass
     class Relationships(AsobiticketData.Relationships):
-        reception: Optional[Reception] = None
-        payment_method: Optional[PaymentMethod] = None
-        original_payment_method: Optional[PaymentMethod] = None
-        ticket_reception_method: Optional[TicketReceptionMethod] = None
+        reception: Reception | None = None
+        payment_method: PaymentMethod | None = None
+        original_payment_method: PaymentMethod | None = None
+        ticket_reception_method: TicketReceptionMethod | None = None
         payment_fee: Any = None
         estimated_payment_fee: Any = None
         identity_verification: Any = None
-        choices: Optional[list[Choice]] = None
+        choices: list[Choice] | None = None
         fees: Any = None
         estimated_fees: Any = None
         payments: Any = None
@@ -501,9 +501,9 @@ def _build_from_dict(target_cls: type, data: dict[str, str]) -> object:
             elif fields_map[k].metadata.get("as_string", False):
                 setattr(instance, k, v)
             # check if the annotated type is date or datetime
-            elif fields_map[k].type is date or fields_map[k].type is Optional[date]:
+            elif fields_map[k].type is date or fields_map[k].type is date | None:
                 setattr(instance, k, datetime.strptime(v, "%Y-%m-%d").date())
-            elif fields_map[k].type is datetime or fields_map[k].type is Optional[datetime]:
+            elif fields_map[k].type is datetime or fields_map[k].type is datetime | None:
                 setattr(instance, k, datetime.fromisoformat(v))
             # default
             else:
