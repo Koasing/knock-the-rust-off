@@ -44,22 +44,6 @@ class AsobiticketData:
     def __hash__(self):
         return hash((self.id, self.type))
 
-    @staticmethod
-    def from_dict(data: dict) -> AsobiticketData:
-        if data["type"] not in TYPE_CLASS_MAPPING:
-            raise ValueError(f"Unknown type: {data['type']}")
-
-        target_cls = TYPE_CLASS_MAPPING[data["type"]]
-        instance = target_cls()
-        instance.id = data["id"]
-
-        instance.attributes = _build_from_dict(instance.Attributes, data.get("attributes", {}))
-        instance.relationships = _build_from_dict(instance.Relationships, data.get("relationships", {}))
-        instance.meta = _build_from_dict(instance.Metadata, data.get("meta", {}))
-        instance.backrefs = instance.Backrefs()
-
-        return instance
-
 
 # Leaf types: has no forward-relationships.
 
@@ -527,6 +511,22 @@ def _build_from_dict(target_cls: type, data: dict[str, str]) -> object:
         else:
             # todo: add warning (key not found in class definition)
             pass
+
+    return instance
+
+
+def build_from_dict(data: dict) -> AsobiticketData:
+    if data["type"] not in TYPE_CLASS_MAPPING:
+        raise ValueError(f"Unknown type: {data['type']}")
+
+    target_cls = TYPE_CLASS_MAPPING[data["type"]]
+    instance = target_cls()
+    instance.id = data["id"]
+
+    instance.attributes = _build_from_dict(instance.Attributes, data.get("attributes", {}))
+    instance.relationships = _build_from_dict(instance.Relationships, data.get("relationships", {}))
+    instance.meta = _build_from_dict(instance.Metadata, data.get("meta", {}))
+    instance.backrefs = instance.Backrefs()
 
     return instance
 

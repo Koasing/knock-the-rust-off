@@ -24,7 +24,7 @@ def load_entry_info(path: Path | str) -> dict[str, AsobiticketData]:
 
             includes.extend(d["included"])
 
-    pool = dict([(d["id"], AsobiticketData.from_dict(d)) for d in chain(datas, includes)])
+    pool = dict([(d["id"], build_from_dict(d)) for d in chain(datas, includes)])
 
     for v in pool.values():
         update_relationships(v, pool)
