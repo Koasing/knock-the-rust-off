@@ -1,6 +1,6 @@
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, fields, is_dataclass, Field
 from datetime import datetime, date
-from typing import Any, Optional, Self, TypeVar
+from typing import Any, Optional, overload
 
 TYPE_CLASS_MAPPING: dict[str, type[AsobiticketData]] = {}
 
@@ -8,21 +8,6 @@ DEFAULT_DATE_STR = "2026-06-06"
 DEFAULT_DATETIME_STR = "2026-06-06T23:59:59.999+09:00"
 DEFAULT_DATE = date.strptime(DEFAULT_DATE_STR, "%Y-%m-%d")
 DEFAULT_DATETIME = datetime.fromisoformat(DEFAULT_DATETIME_STR)
-
-T = TypeVar("T")
-
-
-def _from_dict(cls: type[T], data: dict) -> T:
-    if not isinstance(data, dict):
-        raise TypeError("data should be a dict.")
-
-    instance = cls()
-
-    for k, v in data.items():
-        if hasattr(instance, k):
-            setattr(instance, k, v)
-
-    return instance
 
 
 def _pick(data: dict | AsobiticketData, pool: dict[str, AsobiticketData]):
@@ -41,21 +26,16 @@ def _pick(data: dict | AsobiticketData, pool: dict[str, AsobiticketData]):
     return pool[data["id"]]
 
 
+# region Class definitions
+
+
 class AsobiticketData:
     """아소비티켓 데이터들의 base class"""
     id: str
     type: str
 
     class Attributes:
-        def parse(self):
-            """문자열 형태로 직렬화되어 있는 속성값들을 적절한 형태로 가공한다."""
-            pass
-
-        @classmethod
-        def from_dict(cls, data: dict) -> Self:
-            instance = _from_dict(cls, data)
-            instance.parse()
-            return instance
+        pass
 
     class Relationships:
         def update(self, pool: dict):
@@ -123,18 +103,8 @@ class AsobiticketData:
                         if isinstance(item, AsobiticketData):
                             item.backlinks.append(data)
 
-        @classmethod
-        def from_dict(cls, data: dict) -> Self:
-            return _from_dict(cls, data)
-
     class Metadata:
-        def update(self, data: dict):
-            # 아직 meta를 저장한 데이터는 못 본 듯... 일단 건너뜀
-            pass
-
-        @classmethod
-        def from_dict(cls, data: dict) -> Self:
-            return _from_dict(cls, data)
+        pass
 
     class Backlinks:
         def append(self, other):
@@ -168,19 +138,21 @@ class AsobiticketData:
         if data["type"] not in TYPE_CLASS_MAPPING:
             raise ValueError(f"Unknown type: {data['type']}")
 
-        cls = TYPE_CLASS_MAPPING[data["type"]]
-        instance = cls()
+        target_cls = TYPE_CLASS_MAPPING[data["type"]]
+        instance = target_cls()
         instance.id = data["id"]
 
-        instance.attributes = instance.Attributes.from_dict(data.get("attributes", {}))
-        instance.relationships = instance.Relationships.from_dict(data.get("relationships", {}))
-        instance.meta = instance.Metadata.from_dict(data.get("meta", {}))
+        instance.attributes = _build_from_dict(instance.Attributes, data.get("attributes", {}))
+        instance.relationships = _build_from_dict(instance.Relationships, data.get("relationships", {}))
+        instance.meta = _build_from_dict(instance.Metadata, data.get("meta", {}))
         instance.backlinks = instance.Backlinks()
 
         return instance
 
 
-# Leafs
+# Leaf types: has no forward-relationships.
+
+
 class Notice(AsobiticketData):
     """페이지 상단에 공지사항(결제필요, 티켓발행 등등)이 존재하는지 여부"""
     type = "notice"
@@ -242,24 +214,6 @@ class Act(AsobiticketData):
         resale_final_lottery_completed: bool = False
         resale_lottery_in_progress: bool = False
 
-        def parse(self):
-            if isinstance(self.performance_date, str):
-                self.performance_date = datetime.strptime(self.performance_date, "%Y-%m-%d")
-            if isinstance(self.opens_at, str):
-                self.opens_at = datetime.fromisoformat(self.opens_at)
-            if isinstance(self.performance_starts_at, str):
-                self.performance_starts_at = datetime.fromisoformat(self.performance_starts_at)
-            if isinstance(self.performance_ends_at, str):
-                self.performance_ends_at = datetime.fromisoformat(self.performance_ends_at)
-            if isinstance(self.ticket_tearable_period_starts_at, str):
-                self.ticket_tearable_period_starts_at = datetime.fromisoformat(self.ticket_tearable_period_starts_at)
-            if isinstance(self.ticket_tearable_period_ends_at, str):
-                self.ticket_tearable_period_ends_at = datetime.fromisoformat(self.ticket_tearable_period_ends_at)
-            if isinstance(self.resale_period_starts_at, str):
-                self.resale_period_starts_at = datetime.fromisoformat(self.resale_period_starts_at)
-            if isinstance(self.resale_period_ends_at, str):
-                self.resale_period_ends_at = datetime.fromisoformat(self.resale_period_ends_at)
-
     attributes: Attributes
 
     rel_entries: list[Entry]
@@ -319,17 +273,15 @@ class PaymentMethod(AsobiticketData):
         available_for_payment_method_change: bool = False
         available_until_at: Optional[datetime] = None
 
-        def parse(self):
-            if isinstance(self.available_until_at, str):
-                self.available_until_at = datetime.fromisoformat(self.available_until_at)
-
     attributes: Attributes
 
     def __repr__(self):
         return self.attributes.description
 
 
-# Branches
+# Branches: has forward-relationships.
+
+
 class User(AsobiticketData):
     """사용자 정보"""
     type = "user"
@@ -344,10 +296,6 @@ class User(AsobiticketData):
         birthdate: date = DEFAULT_DATE
         has_verified_phone_number: bool = False
         has_verified_face_image: bool = False
-
-        def parse(self):
-            if isinstance(self.birthdate, str):
-                self.birthdate = date.strptime(self.birthdate, "%Y-%m-%d")
 
     @dataclass
     class Relationships(AsobiticketData.Relationships):
@@ -377,11 +325,6 @@ class Booth(AsobiticketData):
         main_body: str = ""
         entry_opening_receptions_count: int = 0
         recent_reception_entry_period_starts_at: Optional[datetime] = None
-
-        def parse(self):
-            if isinstance(self.recent_reception_entry_period_starts_at, str):
-                self.recent_reception_entry_period_starts_at = datetime.fromisoformat(
-                    self.recent_reception_entry_period_starts_at)
 
     @dataclass
     class Relationships(AsobiticketData.Relationships):
@@ -508,18 +451,6 @@ class Reception(AsobiticketData):
         quantity_unification_required: bool = False
         companion_unification_required: bool = False
 
-        def parse(self):
-            if isinstance(self.entry_period_starts_at, str):
-                self.entry_period_starts_at = datetime.fromisoformat(self.entry_period_starts_at)
-            if isinstance(self.entry_period_ends_at, str):
-                self.entry_period_ends_at = datetime.fromisoformat(self.entry_period_ends_at)
-            if isinstance(self.result_announcement_scheduled_at, str):
-                self.result_announcement_scheduled_at = datetime.fromisoformat(self.result_announcement_scheduled_at)
-            if isinstance(self.deposit_period_starts_at, str):
-                self.deposit_period_starts_at = datetime.fromisoformat(self.deposit_period_starts_at)
-            if isinstance(self.deposit_period_ends_at, str):
-                self.deposit_period_ends_at = datetime.fromisoformat(self.deposit_period_ends_at)
-
     @dataclass
     class Relationships(AsobiticketData.Relationships):
         tour: Optional[Tour] = None
@@ -560,12 +491,6 @@ class Choice(AsobiticketData):
         refundable_unit: Any = None
         refundable_period_starts_at: Optional[datetime] = None
         refundable_period_ends_at: Optional[datetime] = None
-
-        def parse(self):
-            if isinstance(self.refundable_period_starts_at, str):
-                self.refundable_period_starts_at = datetime.fromisoformat(self.refundable_period_starts_at)
-            if isinstance(self.refundable_period_ends_at, str):
-                self.refundable_period_ends_at = datetime.fromisoformat(self.refundable_period_ends_at)
 
     @dataclass
     class Relationships(AsobiticketData.Relationships):
@@ -615,12 +540,6 @@ class Entry(AsobiticketData):
         allow_payment_method_change: Optional[bool] = None
         serial_code: Optional[str] = None
 
-        def parse(self):
-            if isinstance(self.created_at, str):
-                self.created_at = datetime.fromisoformat(self.created_at)
-            if isinstance(self.payment_deadline_at, str):
-                self.payment_deadline_at = datetime.fromisoformat(self.payment_deadline_at)
-
     @dataclass
     class Relationships(AsobiticketData.Relationships):
         reception: Optional[Reception] = None
@@ -649,5 +568,59 @@ class Entry(AsobiticketData):
         return f"{tour_name} {act_name} {reception_name}"
 
 
+# endregion
+
+
+# region Helper functions
+
+
+@overload
+def _build_from_dict(target_cls: type[AsobiticketData.Attributes], data: dict[str, str]) -> AsobiticketData.Attributes:
+    ...
+@overload
+def _build_from_dict(target_cls: type[AsobiticketData.Relationships], data: dict[str, str]) -> AsobiticketData.Relationships:
+    ...
+@overload
+def _build_from_dict(target_cls: type[AsobiticketData.Metadata], data: dict[str, str]) -> AsobiticketData.Metadata:
+    ...
+
+
+def _build_from_dict(target_cls: type, data: dict[str, str]) -> object:
+    if not isinstance(data, dict):
+        raise TypeError("data should be a dict.")
+
+    instance = target_cls()
+    # todo: cache fields map for performance if necessary.
+    fields_map: dict[str, Field[Any]]
+    if is_dataclass(instance):
+        fields_map = dict((i.name, i) for i in fields(instance))
+    else:
+        fields_map = {}
+
+    for k, v in data.items():
+        if k in fields_map:
+            # trivial case
+            if v is None:
+                setattr(instance, k, None)
+            # forced by the user
+            elif fields_map[k].metadata.get("as_string", False):
+                setattr(instance, k, v)
+            # check if the annotated type is date or datetime
+            elif fields_map[k].type is date or fields_map[k].type is Optional[date]:
+                setattr(instance, k, datetime.strptime(v, "%Y-%m-%d").date())
+            elif fields_map[k].type is datetime or fields_map[k].type is Optional[datetime]:
+                setattr(instance, k, datetime.fromisoformat(v))
+            # default
+            else:
+                setattr(instance, k, v)
+        else:
+            # todo: add warning (key not found in class definition)
+            pass
+
+    return instance
+
+
 for cls in AsobiticketData.__subclasses__():
     TYPE_CLASS_MAPPING[cls.type] = cls
+
+# endregion
